@@ -9,9 +9,19 @@
   - [Type Annotations and Type Interface](#type-annotations-and-type-interface)
   - [Type Annotations](#type-annotations)
     - [When to use?](#when-to-use)
+      - [When we declare a variable on one line and initialize it on the other.](#when-we-declare-a-variable-on-one-line-and-initialize-it-on-the-other)
+      - [When a function returns the `'any'` type and we need to clarify the value](#when-a-function-returns-the-any-type-and-we-need-to-clarify-the-value)
+        - [How does JSON.parse() work?](#how-does-jsonparse-work)
+        - [Type `'any'`](#type-any)
+        - [The Fix](#the-fix)
+      - [When we want a variable to have type that can't be inferred](#when-we-want-a-variable-to-have-type-that-cant-be-inferred)
   - [Type Inference](#type-inference)
     - [Details](#details)
     - [When to use?](#when-to-use-1)
+  - [Type Annotations for Functions](#type-annotations-for-functions)
+    - [Annotations for Anoymous Functions](#annotations-for-anoymous-functions)
+    - [`void` and `never` types](#void-and-never-types)
+  - [Type Inference for Functions](#type-inference-for-functions)
 
 ## Overview
 
@@ -92,7 +102,121 @@ We can sometime trick TypeScript to belive that one type is another type. (NOT C
 
 ### When to use?
 
-1. When we declare a variable on one line and initialize it on the other.
+#### When we declare a variable on one line and initialize it on the other.
+
+```typescript
+let words = ['red', 'green', 'blue'];
+let foundWord: boolean;
+
+for (let i = 0; i < words.length; i++) {
+  if (words[i] === 'green') {
+    foundWord = true;
+  }
+}
+```
+
+Another example.
+
+```typescript
+let words = ['red', 'green', 'blue'];
+// let foundWord: boolean;
+// Better code
+let foundWord = false;
+
+for (let i = 0; i < words.length; i++) {
+  if (words[i] === 'green') {
+    foundWord = true;
+  }
+}
+```
+
+#### When a function returns the `'any'` type and we need to clarify the value
+
+```typescript
+const json = `{
+  "x": 10,
+  "y": 20
+}`;
+
+// coordinates has a type annotation of any
+const coordinates = JSON.parse(json);
+
+console.log(coordinates); // { x: 10, y: 20 }
+```
+
+##### How does JSON.parse() work?
+
+1. `false' --> JSON.parse() --> boolean`
+2. `'4' --> JSON.parse() --> number`
+3. `'{"value": 5}' --> JSON.parse() --> {value: number}`
+4. `'{"name": "alex"}' --> JSON.parse() --> {name: string}`
+
+Anytime we use JSON.parse(), we should ideally get the above values, but Typescript cannot predict these types in advance.
+
+Thus, when Typescript is unable to predict these types, it defaults to 'any' type. This means Typescript has no idea, what type the variables is.
+
+##### Type `'any'` 
+
+1. It is a type, just as 'string' or 'boolean' are.
+2. Means TS has no idea what this is - can't check for correct property references
+3. Avoid varaibles with 'any' at all costs
+
+4. When we want a variable to have type that can't be inferred.
+
+With `'any'` type, Typescript cannot help me out here.
+
+```typescript
+// When to use annotation
+// 1. Function that returns a any type
+
+const json = `{
+  "x": 10,
+  "y": 20
+}`;
+
+// coordinates has a type annotation of any
+const coordinates = JSON.parse(json);
+
+console.log(coordinates); // { x: 10, y: 20 }
+
+coordinates.asdsadasdasdsa; // <-- Still works
+```
+
+##### The Fix
+
+1. Add Type Annotation and that fixes it.
+
+![Type Annotation Error](images/02-basic-types/type-annotation-error.png)
+
+#### When we want a variable to have type that can't be inferred
+
+```typescript
+let numbers = [-10, -1, 12];
+// numberAboveZero stores false if there are no numbers
+// above zero, otherwise it stores the first number
+// that is not zero.
+
+// Below Type Annotaion means
+// numberAboveZero can either be boolean or number
+let numberAboveZero: boolean | number = false;
+
+// This is a bad code example, but we should avoid this
+// practice.
+
+for (let i = 0; i < numbers.length; i++) {
+  if (numbers[i] > 0) {
+    // Here we will get an error
+    // Since the inferred type of numberAboveZero
+    // is boolean, since it was first assigned 'false'
+    // but we also want it to hold a number as well.
+
+    // In such cases, to make the error go away,
+    // we have to explicitly specity the type annotation
+    // of numberAboveZero
+    numberAboveZero = numbers[i];
+  }
+}
+```
 
 ## Type Inference
 
@@ -115,3 +239,130 @@ We can sometime trick TypeScript to belive that one type is another type. (NOT C
 
 1. Always.
 2. When declaration + initialization is on the same line, we rely upon Type Inference.
+
+## Type Annotations for Functions
+
+Code we add to tell Typescript what type of arguments a function will receive and what type of values it will return.
+
+We are annotating the function it self now. The right side of the assignment.
+
+```typescript
+// Function
+// Syntax: (<parameters>) => <return-type>
+const logNumber: (i: number) => void = (i: number) => {
+  console.log(i);
+}
+```
+
+```typescript
+// Without any types 'a' has any type
+// const add = (a, b) => {
+
+// };
+
+const add = (a: number, b: number): number => {
+  // If we get rid of this return statement
+  // then Typescript complains
+  return a + b;
+
+  // Typescript can make sure that we return the correct value
+  // We can very easily return 
+  // return a - b;
+  // Typescript will not complain. It does not vet logic
+  // only the return data type.
+
+  // Wrong return statement also results in TS complain
+  // return 'sadsds';
+};
+```
+
+When we write a function we will have to add Type annotations.
+We DO NOT get any type inference on the function arguments.
+`(a: number, b: number)`
+
+Type inference does exist on the return type but we're not
+going to use it. `return a + b;`
+
+Type inference works, because it can infer the type from the datatype of the expression.
+
+```typescript
+const subtract = (a: number, b: number) => {
+  return a - b;
+}
+```
+
+But we should put the return type, otherwise Typescript
+will not enforce the return type. It will infer that the
+return type is void.
+
+```typescript
+const subtract = (a: number, b: number) => {
+  a - b; // Missing the return statement
+}
+```
+
+If we had the return type, then TS would complain and the
+mistake will be caught.
+
+```typescript
+const subtract = (a: number, b: number): number => {
+  return a - b;
+}
+```
+
+### Annotations for Anoymous Functions
+
+```typescript
+const multiply = function (a: number, b: number): number => {
+  return a * b;
+}
+```
+
+### `void` and `never` types
+
+```typescript
+// void means no return type
+const logger = (message: string): void => {
+  console.log(message);
+
+  // Following return statements work with the type void
+  // return undefined;
+  // OR
+  // return;
+
+
+  // Following return statements do not work
+  // return null;
+  // OR
+  // return message;
+}
+
+// When a function throws then it never returns anything
+// This can be indicated by the return type `never`
+const throwError = (message: string): never => {
+  throw new Error(message);
+}
+
+// If the function can return something, and sometimes
+// throw an error then we we only specify the return
+// type as the return value's type not never
+const throwError1 = (message: string): string => {
+  if (!message) {
+    throw new Error('No error message');
+  }
+
+  return message;
+}
+
+const throwError2 = (message: string): void => {
+  if (!message) {
+    throw new Error('No message');
+  }
+
+  // This function does not return anything.
+}
+```
+
+## Type Inference for Functions
+
+Typescript tries to figure out what type of value a function will return
