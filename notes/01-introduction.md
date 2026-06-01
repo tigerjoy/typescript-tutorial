@@ -44,6 +44,7 @@
 6. Optionally, we can set the
     1. Quote Preferences to Single Quote
     2. Tab Size to 2 spaces.
+ 7. Also install Prettier extension
 
 ## Quick Note
 

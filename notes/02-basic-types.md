@@ -21,7 +21,14 @@
   - [Type Annotations for Functions](#type-annotations-for-functions)
     - [Annotations for Anoymous Functions](#annotations-for-anoymous-functions)
     - [`void` and `never` types](#void-and-never-types)
+    - [Destructuring with Annotations](#destructuring-with-annotations)
+  - [Annotations around objects](#annotations-around-objects)
   - [Type Inference for Functions](#type-inference-for-functions)
+  - [Arrays (with Types!)](#arrays-with-types)
+    - [Why do we need typed arrays?](#why-do-we-need-typed-arrays)
+    - [When to use typed arrays?](#when-to-use-typed-arrays)
+  - [Tuples](#tuples)
+    - [Why Tuples?](#why-tuples)
 
 ## Overview
 
@@ -363,6 +370,237 @@ const throwError2 = (message: string): void => {
 }
 ```
 
+### Destructuring with Annotations
+
+```typescript
+const todaysWeather = {
+  date: new Date(),
+  weather: 'sunny'
+};
+
+// Inline Type Annotation
+// const logWeather = (forecast: { date: Date; weather: string }): void => {
+//   console.log(forecast.date);
+//   console.log(forecast.weather);
+// };
+
+// Destructuring with Annotation
+const logWeather = ({ date, weather }: { date: Date; weather: string }) => {
+  console.log(date);
+  console.log(weather);
+}
+
+logWeather(todaysWeather);
+```
+
+## Annotations around objects
+
+```typescript
+const profile = {
+  name: "alex",
+  age: 20,
+  coords: {
+    lat: 0,
+    lng: 15,
+  },
+
+  setAge(age: number): void {
+    this.age = age;
+  },
+};
+
+// Annotation with Objects
+
+// name is a global variable in window which conflicts
+// as a result we get an error here
+const { age, name }: { age: number; name: string } = profile;
+const {
+  coords: { lat, lng },
+}: { coords: { lat: number; lng: number } } = profile;
+
+```
+
 ## Type Inference for Functions
 
 Typescript tries to figure out what type of value a function will return
+
+## Arrays (with Types!)
+
+1. Definition
+   1. Typed Arrays - Arrays where each element is some consistent type of value
+   2. With typed arrays we cannot store elements or other types in th array.
+   3. Ex. If we make an array that is supposed to contain strings, we will only put strings in the array.
+   4. If we try to put a number or boolean, we get an error message.
+   5. If we want to put in other type of values, then we will have to add a special syntax for it.
+
+```typescript
+// Has an implicit Type Inference of string[]
+const carMakers = ['ford', 'toyota', 'chevy'];
+
+// To be explicit about this, we can add Type Annotation
+// const carMakers: string[] = ['ford', 'toyota', 'chevy'];
+
+// We have to explicitly put Type Annotation
+// when initializing an array as the empty array
+// const carMakers: string[] = [];
+
+// We can also put complex objects inside arrays
+// Type inference gives Date[]
+const dates = [new Date(), new Date()];
+
+// Two dimensional arrays
+// Type inference gives string[][]
+const carsByMake = [['f150'], ['corolla'], ['camaro']];
+```
+
+### Why do we need typed arrays?
+
+1. TS can do type inference when extracting values from an array
+
+```typescript
+// Help with inference when extracting values
+// Using pop() or index() TS will know the value is a string
+// Type inference gives us string
+const car = carMakers[0];
+
+// Type inference gives us string | undefined
+// Since for an empty array we will get undefined
+const myCar = carMakers.pop();
+```
+
+2. TS can prevent us from adding incompatibile values to the array
+
+```typescript
+// Prevent incompatible values
+carMakers.push(100); // X <-- Incompatible types
+```
+
+3. We can get help with 'map', 'forEach', 'reduce' functions
+
+```typescript
+// Help with 'map'
+carMakers.map((car: string): string => {
+  // We get a lot of help with autocomplete on the methods
+  // on string
+  return car;
+});
+```
+
+4. Flexible - arrays can still contain multiple different types
+
+```typescript
+// Flexible types
+
+// I want to store some date objects and strings
+// Type inference gives (string | Date)[]
+const importantDates = [new Date(), '2030-10-10'];
+
+// Without the string TS thinks it is Date[]
+// So we must annotate it
+// Even if we initialize it with empty array, annotate it.
+const importantDates1: (Date | string)[] = [new Date()];
+
+// If we don;t annotate an empty array we get any[]
+// which is dangerous and should be avoided at all costs.
+
+importantDates1.push(new Date());
+importantDates1.push('2025-11-11');
+
+// Does not work
+// importantDates.push(123); // X
+```
+
+### When to use typed arrays?
+
+Any time we need to represent a collection of records with some arbitary sort order
+
+## Tuples
+
+1. Definition
+   1. Array like structure where each element represents some property of a record.
+   2. It contains multiple different properties to describe a single thing.
+   3. Unlike array which contains just one kind of item.
+
+Object representing a 'drink'
+
+1. `color` --> `brown`
+2. `carbonated` --> `true`
+3. `sugar` --> `40`
+
+We want to represent this in a slightly different way, using an array instead. Here we only store the values but not the labels. This is a tuple.
+
+```typescript
+[
+  'brown',
+  true,
+  40
+]
+```
+
+If we swap the order, then it will no longer make sense, this record will become meaningless.
+
+```typescript
+[
+  40
+  'brown',
+  true,
+]
+```
+
+This would mean, `color: 40` which is wrong.
+
+```typescript
+const drink = {
+  color: 'brown',
+  carbonated: true,
+  sugar: 40,
+};
+
+// Below is still an array, it is not a tuple.
+// We can still swap the order of the elements
+// We need to prevent this
+const pepsi = ['brown', true, 40];
+
+// By doing below, the data model breaks down.
+// We need to make sure that color, carbonated and sugar
+// are present in its proper positions.
+pepsi[0] = 40;
+pepsi[2] = 'brown';
+
+// Below is a tuple
+const pepsiTuple: [string, boolean, number] = ['brown', true, 40];
+// pepsiTuple[0] = 40; // X <-- This gives an error message
+
+// Instead of in-lining the type annotation, we can create
+// an type alias
+
+// This does not create an array, just represents an
+// annotation
+type Drink = [string, boolean, number];
+const sprite: Drink = ['clear', true, 40];
+const tea: Drink = ['brown', false, 0];
+
+// We will not be using tuples very often
+```
+
+### Why Tuples? 
+
+1. We will not need to use this in TS very much.
+2. If we're working with CSV files, then we will need this tuple.
+
+```typescript
+// What do those numbers mean to us?
+// What is the purpose of this numbers?
+// We cannot look at this, and understand what this data means?
+const carSpecs: [number, number] = [400, 3354];
+
+// But if we create an object then the meaning immediately
+// is understood, since we are forced to put a key
+const carStats = {
+  horsepower: 400,
+  weight: 3354,
+};
+
+// In general, when modeling a record, we would be using
+// objects.
+```

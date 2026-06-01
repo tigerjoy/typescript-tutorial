@@ -70,3 +70,23 @@ const throwError2 = (message: string): void => {
 
   // This function does not return anything.
 }
+
+const todaysWeather = {
+  date: new Date(),
+  weather: 'sunny'
+};
+
+// Inline Type Annotation
+// const logWeather = (forecast: { date: Date; weather: string }): void => {
+//   console.log(forecast.date);
+//   console.log(forecast.weather);
+// };
+
+// Destructuring with Annotation
+const logWeather = ({ date, weather }: { date: Date; weather: string }) => {
+  console.log(date);
+  console.log(weather);
+}
+
+logWeather(todaysWeather);
+

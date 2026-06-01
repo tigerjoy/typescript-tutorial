@@ -1,0 +1,9 @@
+{
+  "devDependencies": {
+    "@faker-js/faker": "^10.4.0",
+    "buffer": "^6.0.3"
+  },
+  "dependencies": {
+    "@types/google.maps": "^3.65.0"
+  }
+}
