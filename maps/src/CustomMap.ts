@@ -12,6 +12,9 @@ interface Mappable {
     lat: number;
     lng: number;
   };
+  color: string;
+
+  markerContent(): string;
 }
 
 class CustomMap {
@@ -75,7 +78,15 @@ class CustomMap {
         lng: mappable.location.lng,
       },
     });
+
+    marker.addEventListener('click', (ev) => {
+      const infoWindow = new google.maps.InfoWindow({
+        content: mappable.markerContent(),
+      });
+
+      infoWindow.open(this.googleMap, marker);
+    });
   }
 }
 
-export { CustomMap };
+export { CustomMap, Mappable };

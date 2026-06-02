@@ -10,6 +10,9 @@
     - [Refactor into a better approach using interfaces](#refactor-into-a-better-approach-using-interfaces)
       - [Good Approach #1](#good-approach-1)
     - [Best and the only approach we should follow](#best-and-the-only-approach-we-should-follow)
+  - [Adding Info Window to show on the Marker](#adding-info-window-to-show-on-the-marker)
+  - [Adding Optional Implements Clauses](#adding-optional-implements-clauses)
+  - [TS File Structure](#ts-file-structure)
 
 ## What does this app do?
 
@@ -578,3 +581,360 @@ if (mapDiv) {
   // });
 }
 ```
+
+## Adding Info Window to show on the Marker
+
+Refer to the [documentation](https://developers.google.com/maps/documentation/javascript/infowindows) on Info Windows.
+
+
+Following is the important bit of the code,
+
+```typescript
+// This example displays a marker at the center of Australia.
+// When the user clicks the marker, an info window opens.
+
+async function init(): Promise<void> {
+    // Import the needed libraries.
+    const [{ InfoWindow }, { AdvancedMarkerElement }] = await Promise.all([
+        google.maps.importLibrary('maps'),
+        google.maps.importLibrary('marker'),
+    ]);
+
+    // Get the map element and the inner map from it.
+    const mapElement = document.querySelector('gmp-map')!;
+    const innerMap = mapElement.innerMap;
+
+    // Get the center of the map.
+    const center = mapElement.center;
+
+    // Create the info window content.
+    const heading = document.createElement('h1');
+    heading.textContent = 'Uluru (Ayers Rock)';
+
+    const content = document.createElement('div');
+
+    const infoParagraph = document.createElement('p');
+    infoParagraph.textContent = `Uluru, also referred to as Ayers Rock, is a large sandstone rock formation 
+  in the southern part of the Northern Territory, central Australia. It lies
+  335 km (208 mi) south west of the nearest large town, Alice Springs; 450 km 
+  (280 mi) by road. Kata Tjuta and Uluru are the two major features of the 
+  Uluru - Kata Tjuta National Park. Uluru is sacred to the Pitjantjatjara and 
+  Yankunytjatjara, the Aboriginal people of the area. It has many springs, 
+  waterholes, rock caves and ancient paintings. Uluru is listed as a World 
+  Heritage Site.`;
+
+    content.appendChild(infoParagraph);
+
+    const link = document.createElement('a');
+    link.href = 'https://en.wikipedia.org/w/index.php?title=Uluru';
+    link.textContent = 'https://en.wikipedia.org/w/index.php?title=Uluru';
+    link.target = '_blank';
+    content.appendChild(link);
+
+    // Create the info window.
+    const infoWindow = new InfoWindow({
+        headerContent: heading,
+        content,
+        ariaLabel: 'Uluru',
+        maxWidth: 500, // Set max width (optional).
+    });
+
+    // Create the marker.
+    const marker = new AdvancedMarkerElement({
+        position: center,
+        map: innerMap,
+        title: 'Uluru (Ayers Rock)',
+        gmpClickable: true,
+    });
+
+    // Open the info window when the map loads.
+    infoWindow.open({
+        anchor: marker,
+        map: innerMap,
+    });
+
+    // Open the info window when the marker is clicked.
+    marker.addEventListener('gmp-click', () => {
+        infoWindow.open({
+            anchor: marker,
+            map: innerMap,
+        });
+    });
+}
+
+void init();
+```
+
+We will have to create something like this to support displaying the info window on the markers. The steps are largely as follows,
+
+1. We create a `infoWindow` passing the content that we want to show as a HTML string
+2. We create a `marker` using `google.maps.marker.AdvancedMarkerElement`.
+3. We add a `click` event listener to the `marker` element and call the `infoWindow.open(map, marker)` to show the infoWindow on top of the marker.
+
+Before we start, we need to somehow get the content to be displayed in the Info Window for the objects that are passed to the addMarker() method.
+
+We will be adding a method to the `Mappable` interface contract.
+
+```typescript
+// Instructions to every other class
+// on how they can be an argument to `addMarker`
+interface Mappable {
+  location: {
+    lat: number;
+    lng: number;
+  };
+
+  markerContent(): string;
+}
+```
+
+Now we have to update the `User` and `CustomMap` class.
+
+```typescript
+import { faker } from '@faker-js/faker';
+
+class Company {
+  companyName: string;
+  catchPhrase: string;
+  location: {
+    lat: number;
+    lng: number;
+  };
+
+  constructor() {
+    this.companyName = faker.company.name();
+    this.catchPhrase = faker.company.catchPhrase();
+    this.location = {
+      lat: faker.location.latitude(),
+      lng: faker.location.longitude(),
+    };
+  }
+
+  // This name has to match that in the interface
+  // Please Typescript can only ensure that the return type
+  // is string, if we return anything else other than HTML string
+  // TS cannot help us there
+  markerContent(): string {
+    return `
+      <div>
+        <h1>Company Name: ${this.companyName}</h1>
+        <h3>Catchphrase: ${this.catchPhrase}</h3>
+      </div>
+    `;
+  }
+}
+
+export { Company };
+```
+
+```typescript
+import { faker } from '@faker-js/faker';
+
+class User {
+  // We usually initialize it on the same line
+  // if it has some hardcoded value
+
+  // Since we want to generate random users
+  // therefore we will be using a constructor
+  name: string;
+
+  // When we define location, it does not
+  // assign an object directly. It only states
+  // Hey, TS, we will have an location object with
+  // the following shape
+  location: {
+    lat: number;
+    lng: number;
+  };
+
+  constructor() {
+    this.name = faker.person.firstName();
+    this.location = {
+      lat: faker.location.latitude(),
+      lng: faker.location.longitude(),
+    };
+  }
+
+  markerContent(): string {
+    return `<h1>User Name: ${this.name}</h1>`;
+  }
+}
+
+// Default Export
+// Avoid using Default Export
+// in the TS world.
+
+// Does not apply to third party modules
+// export default 'red';
+
+// Named Export
+export { User };
+```
+
+```typescript
+/// <reference types="@types/google.maps" />
+
+// This is a value as well as a type
+// A class has this nature
+// import { Company } from './Company';
+// import { User } from './User';
+
+// Instructions to every other class
+// on how they can be an argument to `addMarker`
+interface Mappable {
+  location: {
+    lat: number;
+    lng: number;
+  };
+
+  markerContent(): string;
+}
+
+class CustomMap {
+  // We want to prevent access to this
+  // property
+  private googleMap: google.maps.Map;
+
+  constructor(mapDiv: HTMLElement) {
+    this.googleMap = new google.maps.Map(mapDiv, {
+      zoom: 1,
+      mapId: '1',
+      center: {
+        lat: 0,
+        lng: 0,
+      },
+    });
+  }
+
+  // BEST CODE
+  // No longer a user or company, it is a generic
+  // addMarker() method now
+  addMarker(mappable: Mappable): void {
+    const marker = new google.maps.marker.AdvancedMarkerElement({
+      map: this.googleMap,
+      position: {
+        lat: mappable.location.lat,
+        lng: mappable.location.lng,
+      },
+    });
+
+    marker.addEventListener('click', (ev) => {
+      const infoWindow = new google.maps.InfoWindow({
+        content: mappable.markerContent(),
+      });
+
+      infoWindow.open(this.googleMap, marker);
+    });
+  }
+}
+
+export { CustomMap };
+```
+
+Now, since the `User` and `Compnay` satisfy the interface `Mappable` therefore, we can
+
+1. Pass them to the `addMarker()` method
+2. And also render them easily inside the info window
+
+## Adding Optional Implements Clauses
+
+If we update the `Mappable` interface, with another property
+say color, we will see errors popping up in `index.ts` file at the line where we are passing the `user` and `company` objects to the `addMarkerMethod()`, but if we open the `User` and `Company` class
+we do not see any errors there, even though the files we need to fix are `User` and `Company` classes.
+
+To ensure, that we see the correct error message, in the class definitions, we must use the `implements` interface.
+
+Updated definition of the interface. We will need to export this interface as well.
+
+```typescript
+interface Mappable {
+  location: {
+    lat: number;
+    lng: number;
+  };
+  color: string;
+
+  markerContent(): string;
+}
+
+...
+
+export  { ..., Mappable };
+```
+
+We will now need to import this interface in the `User` and `Company` class, and use the `implements` keyword.
+
+```typescript
+import { faker } from '@faker-js/faker';
+import { Mappable } from './CustomMap';
+
+class User implements Mappable { .. }
+```
+
+We get an error message now, that color property is missing.
+
+To fix, we add this.
+
+```typescript
+import { faker } from '@faker-js/faker';
+import { Mappable } from './CustomMap';
+
+class User implements Mappable {
+  // We usually initialize it on the same line
+  // if it has some hardcoded value
+
+  // Since we want to generate random users
+  // therefore we will be using a constructor
+  name: string;
+
+  // When we define location, it does not
+  // assign an object directly. It only states
+  // Hey, TS, we will have an location object with
+  // the following shape
+  location: {
+    lat: number;
+    lng: number;
+  };
+
+  color: string = 'red';
+
+  ...
+}
+```
+
+This is not required at all. This is required, such that if we somehow fail, then Typescript shows us where exactly to make the fixes.
+
+```typescript
+import { faker } from '@faker-js/faker';
+import { Mappable } from './CustomMap';
+
+class Company implements Mappable {
+  companyName: string;
+  catchPhrase: string;
+  location: {
+    lat: number;
+    lng: number;
+  };
+  color: string = 'green';
+
+  ...
+}
+```
+
+We created all of this, so that from the `index.ts` file we could retrict the capabilities and surface for change.
+
+And the only thing that other engineers can do is
+
+1. Create objects
+2. Add markers
+
+Other engineers cannot mess with this. Another engineer can open up the file to see the implementation, but they cannot do anything harmful, without editing the file.
+
+## TS File Structure
+
+1. At the very top we will have a number of
+   1. Interface definitions for working with this class
+   2. Ex.
+      1. Other classes can choose to implement this interface to wortk with this class.
+      2. Which will lead to code reuse and low coupling between the classes inside of our application.
+2. Class definitions
